@@ -55,10 +55,14 @@ jobs:
     steps:
     - name: Download artifacts
       uses: actions/download-artifact@v4
+      with:
+        path: artifacts
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         files: |
-          linux-x64/netspeedcli-linux-x64
-          windows-x64/netspeedcli-windows.exe
+          artifacts/linux-x64/netspeedcli-linux-x64
+          artifacts/windows-x64/netspeedcli-windows.exe
