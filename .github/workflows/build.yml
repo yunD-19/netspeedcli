@@ -1,0 +1,59 @@
+name: Build Binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x64
+            output: netspeedcli-linux-x64
+            deps: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+            compile: g++ -std=c++11 -O2 -o netspeedcli-linux-x64 networkspeedtester.cpp -lcurl
+          
+          - os: windows-latest  
+            name: windows-x64
+            output: netspeedcli-windows.exe
+            deps: |
+              choco install curl
+            compile: g++ -std=c++11 -O2 -o netspeedcli-windows.exe networkspeedtester.cpp -lcurl -lws2_32
+    
+    runs-on: ${{ matrix.os }}
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Install dependencies
+      run: ${{ matrix.deps }}
+    
+    - name: Build
+      run: ${{ matrix.compile }}
+    
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ matrix.name }}
+        path: ${{ matrix.output }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    
+    steps:
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
+    
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          linux-x64/netspeedcli-linux-x64
+          windows-x64/netspeedcli-windows.exe
