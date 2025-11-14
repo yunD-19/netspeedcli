@@ -7,43 +7,48 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            name: linux-x64
-            output: netspeedcli-linux-x64
-            deps: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
-            compile: g++ -std=c++11 -O2 -o netspeedcli-linux-x64 networkspeedtester.cpp -lcurl
-          
-          - os: windows-latest  
-            name: windows-x64
-            output: netspeedcli-windows.exe
-            deps: |
-              choco install curl
-            compile: g++ -std=c++11 -O2 -o netspeedcli-windows.exe networkspeedtester.cpp -lcurl -lws2_32
-    
-    runs-on: ${{ matrix.os }}
-    
+  build-linux:
+    runs-on: ubuntu-latest
     steps:
     - name: Checkout
       uses: actions/checkout@v4
     
     - name: Install dependencies
-      run: ${{ matrix.deps }}
+      run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
     
     - name: Build
-      run: ${{ matrix.compile }}
+      run: g++ -std=c++11 -O2 -o netspeedcli-linux-x64 networkspeedtester.cpp -lcurl
     
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ matrix.name }}
-        path: ${{ matrix.output }}
+        name: linux-x64
+        path: netspeedcli-linux-x64
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Setup MSYS2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        install: mingw-w64-x86_64-gcc mingw-w64-x86_64-curl
+    
+    - name: Build
+      shell: msys2 {0}
+      run: g++ -std=c++11 -O2 -o netspeedcli-windows.exe networkspeedtester.cpp -lcurl -lws2_32
+    
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: windows-x64
+        path: netspeedcli-windows.exe
 
   release:
-    needs: build
+    needs: [build-linux, build-windows]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     
